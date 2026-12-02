@@ -818,7 +818,7 @@ enum NotchMusicStripLayout {
 }
 
 enum NotchCompactActivity: String, Identifiable {
-    case timer, watch, downloads, agents, calendar, music, keepAwake
+    case timer, watch, downloads, agents, calendar, music, keepAwake, breakReminder
 
     var id: String { rawValue }
 
@@ -831,6 +831,7 @@ enum NotchCompactActivity: String, Identifiable {
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
         case .keepAwake: return Strings.localized(language).keepAwakeTitle
+        case .breakReminder: return FeatureStrings.breakReminder(language).pageTitle
         }
     }
 
@@ -843,12 +844,16 @@ enum NotchCompactActivity: String, Identifiable {
         case .agents: return .agents
         case .calendar: return .calendar
         case .music: return .music
-        case .keepAwake: return .controls
+        case .keepAwake, .breakReminder: return .controls
         }
     }
 
     var symbol: String {
-        self == .keepAwake ? NotchControlItem.keepAwake.symbol : module.symbol
+        switch self {
+        case .keepAwake: return NotchControlItem.keepAwake.symbol
+        case .breakReminder: return BreakReminderSupport.symbol
+        default: return module.symbol
+        }
     }
 }
 
@@ -1156,6 +1161,13 @@ enum NotchCapsuleLayout {
         let right = reading.map { width(NotchAgentSupport.readingShape($0), font: readingFont) }
             ?? NotchKeepAwakeSupport.symbolWidth(NotchKeepAwakeSupport.openSymbol, size: readingFont.pointSize) + air
         return surface(content: cup + spacing + right, maximum: Maximum.activity, geometry: geometry)
+    }
+
+    /// A break: the eyes, then the time left.
+    static func breakSurface(reading: String, geometry: NotchGeometry) -> CGSize {
+        let eyes = NotchKeepAwakeSupport.symbolWidth(BreakReminderSupport.symbol, size: symbolSize)
+        let right = width(NotchAgentSupport.readingShape(reading), font: readingFont)
+        return surface(content: eyes + spacing + right, maximum: Maximum.activity, geometry: geometry)
     }
 
     /// Working agents' marks and the reading the person chose.
@@ -1794,9 +1806,12 @@ enum NotchSupport {
     /// music plays, and it only says that the Mac stays awake. A watch
     /// follows the timer: the person started both and is waiting on them.
     static func compactActivities(timer: Bool, watch: Bool = false, downloads: Bool, agents: Bool,
-                                  calendar: Bool, music: Bool, keepAwake: Bool = false) -> [NotchCompactActivity] {
+                                  calendar: Bool, music: Bool, keepAwake: Bool = false,
+                                  breakReminder: Bool = false) -> [NotchCompactActivity] {
+        // A break lasts seconds to minutes and asks for nothing but a glance,
+        // so it goes first and hands the strip straight back.
         let candidates: [(Bool, NotchCompactActivity)] = [
-            (timer, .timer), (watch, .watch), (downloads, .downloads), (agents, .agents),
+            (breakReminder, .breakReminder), (timer, .timer), (watch, .watch), (downloads, .downloads), (agents, .agents),
             (calendar, .calendar), (music, .music), (keepAwake, .keepAwake)
         ]
         return candidates.compactMap { $0.0 ? $0.1 : nil }

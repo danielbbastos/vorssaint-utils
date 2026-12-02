@@ -569,6 +569,10 @@ final class NotchService: ObservableObject {
         NotchKeepAwakeSupport.showsActivity() && KeepAwakeManager.shared.isActive
     }
 
+    var hasBreakActivity: Bool {
+        NotchBreakSupport.showsActivity() && BreakReminderService.shared.activeBreak != nil
+    }
+
     var compactActivity: NotchCompactActivity? {
         // A new song waiting for its notice is not drawn yet.
         activitySelection.current(available: awaitsTrackNotice ? compactActivities.filter { $0 != .music } : compactActivities)
@@ -577,7 +581,8 @@ final class NotchService: ObservableObject {
     var compactActivities: [NotchCompactActivity] {
         NotchSupport.compactActivities(timer: hasTimerActivity, watch: hasWatchActivity, downloads: hasDownloadActivity,
                                       agents: hasAgentActivity, calendar: hasCalendarActivity,
-                                      music: hasMusicActivity, keepAwake: hasKeepAwakeActivity)
+                                      music: hasMusicActivity, keepAwake: hasKeepAwakeActivity,
+                                      breakReminder: hasBreakActivity)
     }
 
     var showsCompactActivityPicker: Bool {
@@ -703,6 +708,7 @@ final class NotchService: ObservableObject {
                                                     paired: companion != nil)
         // Its reading is a countdown like the timer's, so it takes the timer's wings.
         case .keepAwake: return geometry.compactTimerGeometry(showsDownloads: false, wing: keepAwakeStripWing(in: geometry))
+        case .breakReminder: return geometry.compactTimerGeometry(showsDownloads: false, wing: breakStripWing(in: geometry))
         default: return geometry
         }
     }
@@ -719,6 +725,11 @@ final class NotchService: ObservableObject {
             ]).width.rounded(.up)
         let inset = provisional.compactActivityEdgeInset(boxHeight: size * 0.72, radius: 0)
         return reading + inset + NotchTimerSupport.stripCameraGap
+    }
+
+    private func breakStripWing(in geometry: NotchGeometry) -> CGFloat {
+        NotchBreakSupport.stripWing(remaining: BreakReminderService.shared.activeBreak?.remaining(at: Date()) ?? 0,
+                                    in: geometry)
     }
 
     private func keepAwakeStripWing(in geometry: NotchGeometry) -> CGFloat {
@@ -1122,6 +1133,9 @@ final class NotchService: ObservableObject {
                 NotchKeepAwakeSupport.compactText(until: $0, now: Date(), locale: Locale(identifier: language.rawValue))
             }
             return layout.keepAwakeSurface(reading: reading, geometry: geometry)
+        case .breakReminder:
+            let remaining = BreakReminderService.shared.activeBreak?.remaining(at: Date()) ?? 0
+            return layout.breakSurface(reading: NotchBreakSupport.countdownText(remaining), geometry: geometry)
         }
     }
 
@@ -1213,6 +1227,7 @@ final class NotchService: ObservableObject {
         let signature = NotchEvent.allCases.map { String(NotchSupport.routes($0)) }.joined()
             + NotchSupport.idleContent().rawValue + String(NotchSupport.watchesMusicActivity())
             + String(NotchKeepAwakeSupport.showsActivity())
+            + String(NotchBreakSupport.showsActivity())
             + modules.map(\.rawValue).joined()
             + String(AppFeature.fanControl.isAvailable)
             + String(NotchSupport.routesShelf()) + String(NotchSupport.revealsShelfDrag())
@@ -4307,6 +4322,16 @@ final class NotchService: ObservableObject {
             // change the reading and the wings it needs.
             let awake = KeepAwakeManager.shared
             awake.$isActive.combineLatest(awake.$endDate).removeDuplicates { $0 == $1 }
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.syncMenuSpaceMonitoring()
+                    self?.objectWillChange.send()
+                    self?.refreshPresentation()
+                }.store(in: &subscriptions)
+        }
+        if NotchBreakSupport.showsActivity() {
+            // A break starting or ending takes or hands back the strip.
+            BreakReminderService.shared.$activeBreak.removeDuplicates()
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in
                     self?.syncMenuSpaceMonitoring()

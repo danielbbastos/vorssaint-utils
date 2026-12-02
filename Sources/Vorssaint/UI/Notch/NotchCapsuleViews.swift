@@ -429,7 +429,7 @@ private struct NotchCapsuleCompanionMark: View {
                     NotchCapsuleCalendarStrip.clockMark(countdown, now: context.date)
                 }
             }
-        case .timer, .keepAwake, .watch:
+        case .timer, .keepAwake, .watch, .breakReminder:
             EmptyView()
         }
     }
@@ -733,5 +733,47 @@ struct NotchCapsuleCaptureStrip: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// The same break in a floating capsule, for displays without a camera housing.
+struct NotchCapsuleBreakStrip: View {
+    @ObservedObject var service: NotchService
+    let size: CGSize
+    var displayGeometry: NotchGeometry? = nil
+    @ObservedObject private var breaks = BreakReminderService.shared
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        NotchStripHold(breaks.activeBreak, shows: breaks.activeBreak != nil) { active in
+            if let active {
+                TimelineView(.periodic(from: active.start, by: 1)) { context in
+                    row(active, now: context.date)
+                }
+            }
+        }
+    }
+
+    private func row(_ active: BreakReminderSupport.ActiveBreak, now: Date) -> some View {
+        let strings = FeatureStrings.breakReminder(l10n.language)
+        let text = NotchBreakSupport.countdownText(active.remaining(at: now))
+        return Button { NotchBreakSupport.showMenu() } label: {
+            NotchCapsuleRow(size: size, geometry: displayGeometry ?? service.geometry) {
+                HStack(spacing: CapsuleLayout.spacing) {
+                    Image(systemName: NotchBreakSupport.symbol)
+                        .font(.system(size: CapsuleLayout.symbolSize, weight: .medium))
+                        .capsuleCentred(NotchBreakSupport.symbol)
+                    Text(text)
+                        .font(Font(CapsuleLayout.readingFont as CTFont)).monospacedDigit()
+                        .lineLimit(1).fixedSize()
+                }
+                .foregroundStyle(.teal)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(active.kind == .long ? strings.restAway : strings.lookAway)
+        .accessibilityValue(text)
+        .accessibilityIdentifier("notch.breakReminder")
     }
 }
