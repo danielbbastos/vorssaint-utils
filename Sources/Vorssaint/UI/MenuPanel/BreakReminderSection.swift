@@ -14,26 +14,19 @@ struct BreakReminderSection: View {
 
     var body: some View {
         let strings = FeatureStrings.breakReminder(l10n.language)
-        PanelSection(.breakReminder, title: strings.pageTitle, collapsible: collapsible) {
+        // The switch sits beside the title because it turns the whole
+        // feature on and off; beside the countdown it read as cancelling
+        // only the next break.
+        PanelSection(.breakReminder, title: strings.pageTitle, collapsible: collapsible,
+                     headerAccessory: AnyView(featureSwitch(strings))) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    // The minutes left change while the panel stays open.
-                    TimelineView(.periodic(from: Date(), by: 30)) { _ in
-                        Text(status(strings))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .lineLimit(2)
-                    }
-                    Spacer(minLength: 4)
-                    Toggle(strings.enable, isOn: $enabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                        .onChange(of: enabled) { _, _ in
-                            BreakReminderService.shared.syncWithPreferences()
-                            // The island carries breaks only while they are on.
-                            if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
-                        }
+                // The minutes left change while the panel stays open.
+                TimelineView(.periodic(from: Date(), by: 30)) { _ in
+                    Text(status(strings))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(2)
                 }
                 if breaks.running {
                     if breaks.pausedUntil != nil {
@@ -53,6 +46,19 @@ struct BreakReminderSection: View {
                 }
             }
         }
+    }
+
+    private func featureSwitch(_ strings: BreakReminderStrings) -> some View {
+        Toggle(strings.enable, isOn: $enabled)
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
+            .help(strings.enable)
+            .onChange(of: enabled) { _, _ in
+                BreakReminderService.shared.syncWithPreferences()
+                // The island carries breaks only while they are on.
+                if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
+            }
     }
 
     private func chip(_ title: String, action: @escaping () -> Void) -> some View {

@@ -210,11 +210,15 @@ struct PanelSection<Content: View>: View {
     private let supportsEditing: Bool
     private let editButtonVisible: Bool
     private let resetAction: (() -> Void)?
+    /// A control that belongs to the whole section, such as the switch that
+    /// turns its feature on, drawn at the end of the title row.
+    private let headerAccessory: AnyView?
     private let content: (Bool) -> Content
     @State private var collapsed: Bool
     @State private var editing = false
 
     init(_ id: PanelSectionID, title: String, collapsible: Bool = true,
+         headerAccessory: AnyView? = nil,
          @ViewBuilder content: @escaping () -> Content) {
         self.id = id
         self.title = title
@@ -222,6 +226,7 @@ struct PanelSection<Content: View>: View {
         self.supportsEditing = false
         self.editButtonVisible = false
         self.resetAction = nil
+        self.headerAccessory = headerAccessory
         self.content = { _ in content() }
         _collapsed = State(initialValue: PanelLayout.isCollapsed(id))
     }
@@ -237,6 +242,7 @@ struct PanelSection<Content: View>: View {
         self.supportsEditing = supportsEditing
         self.editButtonVisible = editButtonVisible
         self.resetAction = resetAction
+        self.headerAccessory = nil
         self.content = content
         _collapsed = State(initialValue: PanelLayout.isCollapsed(id))
     }
@@ -267,6 +273,7 @@ struct PanelSection<Content: View>: View {
                 sectionTitle(title)
                 Spacer(minLength: 0)
             }
+            if let headerAccessory { headerAccessory }
             if supportsEditing {
                 if isEditing, let resetAction {
                     resetButton(resetAction)
