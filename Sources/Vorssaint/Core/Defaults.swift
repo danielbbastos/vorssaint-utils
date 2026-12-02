@@ -288,6 +288,19 @@ enum DefaultsKey {
     // Set only while Vorssaint owes a Bluetooth restore, so a Mac shut down
     // while asleep still gets it back on the next launch.
     static let bluetoothSleepRestorePending = "bluetoothSleepRestorePending"
+    static let breakReminderEnabled = "breakReminderEnabled"
+    static let breakReminderMicroInterval = "breakReminderMicroInterval"   // minutes
+    static let breakReminderMicroLength = "breakReminderMicroLength"       // seconds
+    static let breakReminderLongEnabled = "breakReminderLongEnabled"
+    static let breakReminderLongInterval = "breakReminderLongInterval"     // minutes
+    static let breakReminderLongLength = "breakReminderLongLength"         // minutes
+    static let breakReminderStyle = "breakReminderStyle"                   // island | pill | dim
+    static let breakReminderPauseForMicrophone = "breakReminderPauseForMicrophone"
+    static let breakReminderPauseForCamera = "breakReminderPauseForCamera"
+    static let breakReminderPauseInFullscreen = "breakReminderPauseInFullscreen"
+    // A pause the user chose, as epoch seconds (0 = none). It belongs to the
+    // day on this Mac, so it stays out of settings backup.
+    static let breakReminderPausedUntil = "breakReminderPausedUntil"
     static let musicBlockEnabled = "musicBlockEnabled"
     static let musicBlockReplacementPath = "musicBlockReplacementPath"  // app bundle path ("" = none)
     static let musicBlockPlayReplacement = "musicBlockPlayReplacement" // play after Play/Pause opens the replacement
@@ -403,6 +416,7 @@ enum DefaultsKey {
     static let panelShowControls = "panelShowControls"
     static let panelShowToggles = "panelShowToggles"
     static let panelShowWallpaper = "panelShowWallpaper"
+    static let panelShowBreakReminder = "panelShowBreakReminder"
     // Quick toggles tab: per-action visibility (the order lives in panelToggleOrder).
     static let panelToggleDarkMode = "panelToggleDarkMode"
     static let panelToggleKeyboardLight = "panelToggleKeyboardLight"
@@ -1460,6 +1474,17 @@ enum Defaults {
         DefaultsKey.bluetoothSleepEnabled: false,
         DefaultsKey.bluetoothSleepRestoreOnWake: true,
         DefaultsKey.bluetoothSleepRestorePending: false,
+        DefaultsKey.breakReminderEnabled: false,
+        DefaultsKey.breakReminderMicroInterval: 20,
+        DefaultsKey.breakReminderMicroLength: 20,
+        DefaultsKey.breakReminderLongEnabled: true,
+        DefaultsKey.breakReminderLongInterval: 60,
+        DefaultsKey.breakReminderLongLength: 5,
+        DefaultsKey.breakReminderStyle: BreakReminderSupport.Style.island.rawValue,
+        DefaultsKey.breakReminderPauseForMicrophone: true,
+        DefaultsKey.breakReminderPauseForCamera: true,
+        DefaultsKey.breakReminderPauseInFullscreen: true,
+        DefaultsKey.breakReminderPausedUntil: 0.0,
         DefaultsKey.musicBlockEnabled: false,
         DefaultsKey.musicBlockReplacementPath: "",
         DefaultsKey.musicBlockPlayReplacement: true,
@@ -1711,6 +1736,7 @@ enum Defaults {
         DefaultsKey.panelShowControls: true,
         DefaultsKey.panelShowToggles: true,
         DefaultsKey.panelShowWallpaper: true,
+        DefaultsKey.panelShowBreakReminder: true,
         DefaultsKey.panelToggleDarkMode: true,
         DefaultsKey.panelToggleKeyboardLight: true,
         DefaultsKey.panelToggleMicMute: true,
