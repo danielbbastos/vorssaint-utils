@@ -81,10 +81,13 @@ enum BreakReminderSupport {
         allowed.contains(value) ? value : fallback
     }
 
-    /// The longest stretch one reading may add. Anything longer between two
-    /// readings means the Mac was not running this code (a sleep it did not
-    /// announce, a stalled process), which is counted as time away.
-    static let longestStep: TimeInterval = 120
+    /// No input for this long, or for the break's own length if that is
+    /// longer, counts as a break taken. A shorter pause is reading, thinking
+    /// or watching: still time looking at the screen. Taking a 20 second
+    /// pause as the 20 second break would restart the count all day long.
+    /// Break apps such as Stretchly treat a few minutes of inactivity as a
+    /// natural break in the same way.
+    static let naturalBreakMinimum: TimeInterval = 2 * 60
 
     /// The start of the next day in `calendar`, for "Pause until tomorrow".
     static func startOfTomorrow(after now: Date, calendar: Calendar = .current) -> Date {
@@ -143,6 +146,11 @@ enum BreakReminderSupport {
             }
         }
 
+        /// The idle time that stands for a break of `kind`.
+        func naturalBreak(_ kind: Kind) -> TimeInterval {
+            max(kind == .long ? settings.longLength : settings.microLength, BreakReminderSupport.naturalBreakMinimum)
+        }
+
         /// The kind that comes first; a long break due at the same time covers the short one.
         var nextKind: Kind {
             settings.longEnabled && remaining(until: .long) <= remaining(until: .micro) ? .long : .micro
@@ -161,18 +169,18 @@ enum BreakReminderSupport {
             }
             guard awaySince == nil else { return events }
 
+            // Readings can come late (a background app's timers are
+            // coalesced), so the whole step counts; sleep and lock are
+            // announced separately and never reach here.
             let step = lastReading.map { now.timeIntervalSince($0) } ?? 0
-            if step > BreakReminderSupport.longestStep {
-                // The gap was not lived at the Mac; treat it as time away.
-                rested(for: step)
-            } else if step > 0, active == nil, idle < settings.microLength {
+            if step > 0, active == nil, idle < naturalBreak(.micro) {
                 // Time during a break belongs to the break, and a stretch
                 // away belongs to no one.
                 sinceMicro += step
                 sinceLong += step
             }
             // Resting without being asked counts as the break.
-            if idle >= settings.microLength { rested(for: idle) }
+            if idle >= naturalBreak(.micro) { rested(for: idle, natural: true) }
 
             if let active, now >= active.end {
                 self.active = nil
@@ -302,18 +310,22 @@ enum BreakReminderSupport {
             awaySince = nil
             lastReading = now
             freeSince = now
-            rested(for: now.timeIntervalSince(since))
+            // The screen was out of sight the whole time, so the break's own
+            // length is enough.
+            rested(for: now.timeIntervalSince(since), natural: false)
             return []
         }
 
         // MARK: Bookkeeping
 
         /// Rest that covers a break's length counts as that break.
-        private mutating func rested(for duration: TimeInterval) {
-            if settings.longEnabled && duration >= settings.longLength {
+        private mutating func rested(for duration: TimeInterval, natural: Bool) {
+            let long = natural ? naturalBreak(.long) : settings.longLength
+            let micro = natural ? naturalBreak(.micro) : settings.microLength
+            if settings.longEnabled && duration >= long {
                 reset(after: .long)
                 due = nil
-            } else if duration >= settings.microLength {
+            } else if duration >= micro {
                 reset(after: .micro)
                 if due == .micro { due = nil }
             }

@@ -142,9 +142,15 @@ final class BreakReminderService: ObservableObject {
         if pausedUntil != schedule.pausedUntil { pausedUntil = schedule.pausedUntil }
         let next: Date? = schedule.isPaused || schedule.active != nil ? nil
             : now.addingTimeInterval(min(schedule.remaining(until: .micro), schedule.remaining(until: .long)))
-        // Rounded to the minute, so the panel does not redraw on every reading.
-        let rounded = next.map { Date(timeIntervalSince1970: ($0.timeIntervalSince1970 / 60).rounded(.up) * 60) }
-        if nextBreak != rounded { nextBreak = rounded }
+        // With steady use the due time stays put, so only a real shift (time
+        // away, a break, a choice) is published and redraws the panel.
+        let moved: Bool
+        switch (nextBreak, next) {
+        case let (old?, new?): moved = abs(old.timeIntervalSince(new)) >= 15
+        case (nil, nil): moved = false
+        default: moved = true
+        }
+        if moved { nextBreak = next }
         let saved = schedule.pausedUntil?.timeIntervalSince1970 ?? 0
         if UserDefaults.standard.double(forKey: DefaultsKey.breakReminderPausedUntil) != saved {
             UserDefaults.standard.set(saved, forKey: DefaultsKey.breakReminderPausedUntil)

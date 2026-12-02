@@ -79,9 +79,9 @@ enum BreakReminderTests {
     private static func idle(_ suite: TestSuite) {
         var clock = Clock()
         clock.use(for: 15 * 60)
-        clock.use(for: 30, idle: 25)
+        clock.use(for: 30, idle: 130)
         suite.expect(clock.schedule.remaining(until: .micro) == 20 * 60,
-                     "being away longer than a short break counts as that break")
+                     "two minutes away from the keyboard counts as a short break")
         suite.expect(clock.schedule.remaining(until: .long) < 50 * 60,
                      "but not as a long one")
 
@@ -90,17 +90,33 @@ enum BreakReminderTests {
         suite.expect(reading.schedule.remaining(until: .micro) == 10 * 60,
                      "reading without touching the keyboard still counts as time at the screen")
 
+        // The reported bug: pauses as long as the break itself restarted the
+        // count all day, so the panel kept saying 20 minutes.
+        var pauses = Clock()
+        for _ in 0..<10 {
+            pauses.use(for: 60)
+            pauses.use(for: 60, idle: 90)
+        }
+        suite.expect(pauses.schedule.remaining(until: .micro) == 0 && pauses.started.count == 1,
+                     "pauses of a minute or so without input keep counting towards the break")
+
         var lunch = Clock()
         lunch.use(for: 50 * 60)
         lunch.use(for: 6 * 60, step: 60, idle: 400)
         suite.expect(lunch.schedule.remaining(until: .long) == 60 * 60 && lunch.started.allSatisfy { $0.kind == .micro },
                      "coming back from a rest longer than a long break restarts both")
 
+        var late = Clock()
+        late.use(for: 15 * 60)
+        late.use(for: 180, step: 180)
+        suite.expect(late.schedule.remaining(until: .micro) == 2 * 60,
+                     "a reading that comes late while the Mac is in use still counts the whole stretch")
+
         var gap = Clock()
         gap.use(for: 19 * 60)
-        gap.use(for: 600, step: 600)
+        gap.use(for: 600, step: 600, idle: 600)
         suite.expect(gap.started.isEmpty && gap.schedule.remaining(until: .long) == 60 * 60,
-                     "a long unannounced gap between readings is time away, not time at the screen")
+                     "a late reading that finds the Mac idle counts as time away")
     }
 
     private static func busy(_ suite: TestSuite) {
@@ -179,6 +195,14 @@ enum BreakReminderTests {
         lock.use(for: 10)
         suite.expect(lock.schedule.remaining(until: .long) > 59 * 60 && lock.started.isEmpty,
                      "a lock or sleep longer than a long break restarts both")
+
+        var brief = Clock()
+        brief.use(for: 15 * 60)
+        brief.events += brief.schedule.awayBegan(at: brief.now)
+        brief.now = brief.now.addingTimeInterval(30)
+        brief.events += brief.schedule.awayEnded(at: brief.now)
+        suite.expect(brief.schedule.remaining(until: .micro) == 20 * 60,
+                     "a lock as long as the short break counts as it: the screen was out of sight")
 
         var short = Clock()
         short.use(for: 15 * 60)
