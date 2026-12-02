@@ -132,6 +132,7 @@ private extension PanelSectionID {
         case .controls: return text.sectionControls
         case .toggles: return text.sectionToggles
         case .wallpaper: return FeatureStrings.wallpaper(L10n.shared.language).panelDescription
+        case .breakReminder: return FeatureStrings.breakReminder(L10n.shared.language).hubDescription
         }
     }
 }

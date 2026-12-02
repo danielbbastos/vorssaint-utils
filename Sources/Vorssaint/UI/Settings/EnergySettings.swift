@@ -15,6 +15,7 @@ struct EnergySettings: View {
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var extraBrightness = ExtraBrightnessService.shared
     @ObservedObject private var brightness = BrightnessService.shared
+    @ObservedObject private var breaks = BreakReminderService.shared
     @AppStorage(DefaultsKey.brightnessControlEnabled) private var brightnessEnabled = false
     @AppStorage(DefaultsKey.brightnessKeysEnabled) private var brightnessKeysEnabled = false
     @AppStorage(DefaultsKey.brightnessOSDEnabled) private var brightnessOSDEnabled = false
@@ -26,6 +27,16 @@ struct EnergySettings: View {
     @AppStorage(DefaultsKey.extraBrightnessLevel) private var extraBrightnessLevel = 100
     @AppStorage(DefaultsKey.bluetoothSleepEnabled) private var bluetoothSleepEnabled = false
     @AppStorage(DefaultsKey.bluetoothSleepRestoreOnWake) private var bluetoothSleepRestoreOnWake = true
+    @AppStorage(DefaultsKey.breakReminderEnabled) private var breakEnabled = false
+    @AppStorage(DefaultsKey.breakReminderMicroInterval) private var breakMicroInterval = 20
+    @AppStorage(DefaultsKey.breakReminderMicroLength) private var breakMicroLength = 20
+    @AppStorage(DefaultsKey.breakReminderLongEnabled) private var breakLongEnabled = true
+    @AppStorage(DefaultsKey.breakReminderLongInterval) private var breakLongInterval = 60
+    @AppStorage(DefaultsKey.breakReminderLongLength) private var breakLongLength = 5
+    @AppStorage(DefaultsKey.breakReminderStyle) private var breakStyle = BreakReminderSupport.Style.island.rawValue
+    @AppStorage(DefaultsKey.breakReminderPauseForMicrophone) private var breakWaitMicrophone = true
+    @AppStorage(DefaultsKey.breakReminderPauseForCamera) private var breakWaitCamera = true
+    @AppStorage(DefaultsKey.breakReminderPauseInFullscreen) private var breakWaitFullscreen = true
     @AppStorage(DefaultsKey.defaultDuration) private var defaultDuration = 0
     @AppStorage(DefaultsKey.batteryLimit) private var batteryLimit = 10
     @AppStorage(DefaultsKey.keepAwakeAutoStart) private var keepAwakeAutoStart = false
@@ -67,6 +78,10 @@ struct EnergySettings: View {
                     bluetoothCard
                         .settingsSectionAnchor(.bluetoothSleep, cornerRadius: 16)
                 }
+                if (focus == nil || focus == .breakReminder), AppFeature.breakReminder.isAvailable {
+                    breakReminderCard
+                        .settingsSectionAnchor(.breakReminder, cornerRadius: 16)
+                }
             }
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
@@ -105,6 +120,7 @@ struct EnergySettings: View {
         case .brightness: return FeatureStrings.brightness(l10n.language).pageTitle
         case .extraBrightness: return l10n.s.extraBrightnessName
         case .bluetoothSleep: return FeatureStrings.bluetoothSleep(l10n.language).pageTitle
+        case .breakReminder: return FeatureStrings.breakReminder(l10n.language).pageTitle
         default: return l10n.s.tabEnergy
         }
     }
@@ -115,6 +131,7 @@ struct EnergySettings: View {
         case .brightness: return FeatureStrings.brightness(l10n.language).hubDescription
         case .extraBrightness: return FeatureStrings.hub(l10n.language).descExtraBrightness
         case .bluetoothSleep: return FeatureStrings.bluetoothSleep(l10n.language).hubDescription
+        case .breakReminder: return FeatureStrings.breakReminder(l10n.language).hubDescription
         default: return FeatureStrings.settingsPages(l10n.language).energyDescription
         }
     }
@@ -524,6 +541,106 @@ struct EnergySettings: View {
                 }
             }
         }
+    }
+
+    // MARK: - Break reminder
+
+    private var breakReminderCard: some View {
+        let strings = FeatureStrings.breakReminder(l10n.language)
+        let sync = {
+            BreakReminderService.shared.syncWithPreferences()
+            // The island decides on its own whether it carries breaks.
+            if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
+        }
+        return SettingsCard {
+            SettingsRow(symbol: NotchBreakSupport.symbol, title: strings.enable, caption: strings.enableCaption) {
+                Toggle(strings.enable, isOn: $breakEnabled)
+                    .labelsHidden()
+                    .onChange(of: breakEnabled) { _, _ in sync() }
+            }
+            if breakEnabled {
+                SettingsRow(symbol: "timer", title: strings.shortBreak) {
+                    HStack(spacing: 8) {
+                        breakPicker(strings.every, $breakMicroInterval, BreakReminderSupport.microIntervalMinutes,
+                                    label: strings.minutes, sync: sync)
+                        breakPicker(strings.lookAwayFor, $breakMicroLength, BreakReminderSupport.microLengthSeconds,
+                                    label: strings.seconds, sync: sync)
+                    }
+                }
+                SettingsRow(symbol: "figure.walk", title: strings.longBreak, caption: strings.longCaption) {
+                    Toggle(strings.longBreak, isOn: $breakLongEnabled)
+                        .labelsHidden()
+                        .onChange(of: breakLongEnabled) { _, _ in sync() }
+                }
+                if breakLongEnabled {
+                    SettingsRow(symbol: "clock", title: strings.every) {
+                        HStack(spacing: 8) {
+                            breakPicker(strings.every, $breakLongInterval, BreakReminderSupport.longIntervalMinutes,
+                                        label: strings.minutes, sync: sync)
+                            breakPicker(strings.restFor, $breakLongLength, BreakReminderSupport.longLengthMinutes,
+                                        label: strings.minutes, sync: sync)
+                        }
+                    }
+                }
+                SettingsRow(symbol: "rectangle.topthird.inset.filled", title: strings.style,
+                            caption: strings.styleCaption) {
+                    Picker(strings.style, selection: $breakStyle) {
+                        Text(strings.styleIsland).tag(BreakReminderSupport.Style.island.rawValue)
+                        Text(strings.stylePill).tag(BreakReminderSupport.Style.pill.rawValue)
+                        Text(strings.styleDim).tag(BreakReminderSupport.Style.dim.rawValue)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .onChange(of: breakStyle) { _, _ in sync() }
+                }
+                SettingsRow(symbol: "moon", title: strings.pauseTomorrow, caption: breakPausedText(strings)) {
+                    if breaks.pausedUntil != nil {
+                        Button(strings.resume) { breaks.resume() }
+                    } else {
+                        HStack(spacing: 6) {
+                            Button(strings.pauseHour) { breaks.pauseForAnHour() }
+                            Button(strings.pauseTomorrow) { breaks.pauseUntilTomorrow() }
+                        }
+                        .disabled(!breaks.running)
+                    }
+                }
+                SettingsRow(symbol: "pause.circle", title: strings.waitTitle, caption: strings.waitCaption) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle(strings.waitMicrophone, isOn: $breakWaitMicrophone)
+                        Toggle(strings.waitCamera, isOn: $breakWaitCamera)
+                        Toggle(strings.waitFullscreen, isOn: $breakWaitFullscreen)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+        }
+        .onAppear {
+            breakMicroInterval = BreakReminderSupport.sanitized(
+                breakMicroInterval, in: BreakReminderSupport.microIntervalMinutes, fallback: 20)
+            breakMicroLength = BreakReminderSupport.sanitized(
+                breakMicroLength, in: BreakReminderSupport.microLengthSeconds, fallback: 20)
+            breakLongInterval = BreakReminderSupport.sanitized(
+                breakLongInterval, in: BreakReminderSupport.longIntervalMinutes, fallback: 60)
+            breakLongLength = BreakReminderSupport.sanitized(
+                breakLongLength, in: BreakReminderSupport.longLengthMinutes, fallback: 5)
+            breakStyle = BreakReminderSupport.Style.sanitized(breakStyle).rawValue
+        }
+    }
+
+    private func breakPausedText(_ strings: BreakReminderStrings) -> String? {
+        breaks.pausedUntil.map {
+            String(format: strings.pausedUntilFormat,
+                   $0.formatted(.dateTime.weekday().hour().minute().locale(l10n.language.formattingLocale())))
+        }
+    }
+
+    private func breakPicker(_ title: String, _ selection: Binding<Int>, _ values: [Int],
+                             label: @escaping (Int) -> String, sync: @escaping () -> Void) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(values, id: \.self) { Text(label($0)).tag($0) }
+        }
+        .fixedSize()
+        .onChange(of: selection.wrappedValue) { _, _ in sync() }
     }
 
     private var automationStrings: KeepAwakeAutomationStrings {
