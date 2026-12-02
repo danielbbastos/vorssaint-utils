@@ -3,25 +3,39 @@
 
 import SwiftUI
 
-/// Break reminder in the menu panel: when the next break falls due, or until
-/// when breaks are paused, and the same choices the break itself offers.
+/// Break reminder in the menu panel: the switch that starts and stops it,
+/// when the next break falls due or until when breaks are paused, and the
+/// same choices the break itself offers.
 struct BreakReminderSection: View {
     var collapsible = true
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var breaks = BreakReminderService.shared
+    @AppStorage(DefaultsKey.breakReminderEnabled) private var enabled = false
 
     var body: some View {
         let strings = FeatureStrings.breakReminder(l10n.language)
-        if breaks.running {
-            PanelSection(.breakReminder, title: strings.pageTitle, collapsible: collapsible) {
-                VStack(alignment: .leading, spacing: 8) {
+        PanelSection(.breakReminder, title: strings.pageTitle, collapsible: collapsible) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
                     // The minutes left change while the panel stays open.
                     TimelineView(.periodic(from: Date(), by: 30)) { _ in
                         Text(status(strings))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
+                            .lineLimit(2)
                     }
+                    Spacer(minLength: 4)
+                    Toggle(strings.enable, isOn: $enabled)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .onChange(of: enabled) { _, _ in
+                            BreakReminderService.shared.syncWithPreferences()
+                            // The island carries breaks only while they are on.
+                            if AppFeature.notch.isAvailable { NotchService.shared.syncWithPreferences() }
+                        }
+                }
+                if breaks.running {
                     if breaks.pausedUntil != nil {
                         chip(strings.resume) { breaks.resume() }
                     } else {
@@ -47,6 +61,7 @@ struct BreakReminderSection: View {
     }
 
     private func status(_ strings: BreakReminderStrings) -> String {
+        guard breaks.running else { return strings.enable }
         if let paused = breaks.pausedUntil {
             return String(format: strings.pausedUntilFormat,
                           paused.formatted(.dateTime.hour().minute().locale(l10n.language.formattingLocale())))
