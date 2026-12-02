@@ -268,6 +268,7 @@ struct MetricsTests {
                 WallpaperThumbnailTests.run(suite)
             }),
             ("emoji", { CommandBarEmojiContract.run(suite) }),
+            ("break-reminder", { BreakReminderTests.run(suite) }),
         ]
         var selected = Set<String>()
         var listOnly = false
