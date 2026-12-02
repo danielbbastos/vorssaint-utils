@@ -168,7 +168,7 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 - **Displays.** Control individual displays and brightness, with hardware control where supported, half or quarter steps for the brightness keys, optional extra dimming below a monitor's minimum, software dimming as a fallback, and the volume and mute of a monitor's built-in speakers. Give external monitors with distinct serial numbers a custom name in Energy settings to tell their sliders apart.
 - **Extra brightness.** Use a MacBook Pro XDR display's HDR headroom to go beyond its normal maximum brightness.
 - **Bluetooth on sleep.** Disconnect Bluetooth during sleep and restore it on wake only if Vorssaint turned it off.
-- **Break reminder.** A quiet countdown in the Dynamic Island, or a small pill, to look into the distance every so often, with optional longer breaks. Only time at the Mac counts, time away counts as a break, and breaks wait while the microphone or camera is in use or a full-screen app is in front. No sound, no focus change.
+- **Break reminder.** A quiet countdown in the Dynamic Island, or a small pill, to look into the distance every so often, with optional longer breaks. Only time at the Mac counts, time away counts as a break, and breaks wait while the microphone or camera is in use or a full-screen video or presentation is playing. No sound, no focus change.
 
 ## Install
 

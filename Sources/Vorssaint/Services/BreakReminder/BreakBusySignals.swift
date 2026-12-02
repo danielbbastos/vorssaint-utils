@@ -4,10 +4,11 @@
 import AppKit
 import CoreAudio
 import CoreMediaIO
+import IOKit.pwr_mgt
 
 /// Whether the Mac is in the middle of something a break should not
-/// interrupt: a call (microphone or camera running) or a full-screen app in
-/// front. Read on demand, only around the time a break falls due, so nothing
+/// interrupt: a call (microphone or camera running) or a full-screen video
+/// or presentation in front. Read on demand, only around the time a break falls due, so nothing
 /// listens while the schedule is far from a break.
 ///
 /// None of these readings asks for a permission: a device's running state is
@@ -15,7 +16,7 @@ import CoreMediaIO
 /// Space types, never window titles or contents.
 enum BreakBusySignals {
     static func isBusy(microphone: Bool, camera: Bool, fullscreen: Bool) -> Bool {
-        (microphone && microphoneInUse()) || (camera && cameraInUse()) || (fullscreen && fullscreenInFront())
+        (microphone && microphoneInUse()) || (camera && cameraInUse()) || (fullscreen && fullscreenMediaInFront())
     }
 
     // MARK: Microphone
@@ -82,6 +83,28 @@ enum BreakBusySignals {
     }
 
     // MARK: Full screen
+
+    /// A full-screen app in front while another app keeps the display awake:
+    /// a film, a presentation or a call. Working in full screen on its own
+    /// does not hold breaks, or someone who works that way would never get one.
+    static func fullscreenMediaInFront() -> Bool {
+        displayKeptAwake() && fullscreenInFront()
+    }
+
+    /// Reads the power assertions every process holds, as `pmset -g
+    /// assertions` does. Public, and asks for no permission.
+    static func displayKeptAwake() -> Bool {
+        var raw: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&raw) == kIOReturnSuccess,
+              let byProcess = raw?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return false }
+        let assertions = byProcess.flatMap { pid, list in
+            list.compactMap { entry in
+                (entry[kIOPMAssertionTypeKey as String] as? String).map { (pid: pid.int32Value, type: $0) }
+            }
+        }
+        return BreakReminderSupport.anotherAppKeepsDisplayAwake(
+            assertions, ownPID: ProcessInfo.processInfo.processIdentifier)
+    }
 
     /// A full-screen Space, or an app's own full screen (games, video
     /// players), on the display that has the keyboard focus. The island

@@ -89,6 +89,19 @@ enum BreakReminderSupport {
     /// natural break in the same way.
     static let naturalBreakMinimum: TimeInterval = 2 * 60
 
+    /// Power assertion types an app takes to keep the display on while it
+    /// plays video, presents or holds a call. Others, such as keeping the
+    /// system awake for a download, say nothing about the screen.
+    static let displayAwakeAssertionTypes: Set<String> = ["PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion"]
+
+    /// Whether another app keeps the display awake. Full screen alone is how
+    /// many people work; full screen while something keeps the display on is
+    /// a film, a presentation or a call, which a break should not interrupt.
+    /// Vorssaint's own assertions (Keep Awake) never count.
+    static func anotherAppKeepsDisplayAwake(_ assertions: [(pid: Int32, type: String)], ownPID: Int32) -> Bool {
+        assertions.contains { $0.pid != ownPID && displayAwakeAssertionTypes.contains($0.type) }
+    }
+
     /// The start of the next day in `calendar`, for "Pause until tomorrow".
     static func startOfTomorrow(after now: Date, calendar: Calendar = .current) -> Date {
         let today = calendar.startOfDay(for: now)
@@ -238,6 +251,21 @@ enum BreakReminderSupport {
         }
 
         // MARK: User choices
+
+        /// Starts a short break now, whatever the count says, to show how
+        /// breaks look. The count starts over afterwards as for any break.
+        mutating func preview(at now: Date) -> [Event] {
+            var events: [Event] = []
+            if let active {
+                self.active = nil
+                events.append(.ended(active.kind, completed: false))
+            }
+            let started = ActiveBreak(kind: .micro, start: now, end: now.addingTimeInterval(settings.microLength))
+            active = started
+            due = nil
+            events.append(.started(started))
+            return events
+        }
 
         /// Ends the break on screen, or drops the one waiting, and starts the
         /// next stretch as though it had been taken. No penalty, no record kept here.

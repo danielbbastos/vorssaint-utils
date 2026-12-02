@@ -42,7 +42,24 @@ enum BreakReminderTests {
         busy(suite)
         choices(suite)
         away(suite)
+        fullscreenMedia(suite)
         sanitizing(suite)
+    }
+
+    /// Working in full screen is not a reason to wait; a film, a
+    /// presentation or a call (another app keeping the display on) is.
+    private static func fullscreenMedia(_ suite: TestSuite) {
+        let own: Int32 = 100
+        suite.expect(!Support.anotherAppKeepsDisplayAwake([], ownPID: own),
+                     "full screen with nothing keeping the display on does not hold breaks")
+        suite.expect(!Support.anotherAppKeepsDisplayAwake([(pid: 7, type: "NoIdleSleepAssertion"),
+                                                          (pid: 8, type: "PreventUserIdleSystemSleep")], ownPID: own),
+                     "keeping only the system awake (downloads, Electron apps) does not hold breaks")
+        suite.expect(Support.anotherAppKeepsDisplayAwake([(pid: 9, type: "PreventUserIdleDisplaySleep")], ownPID: own)
+                        && Support.anotherAppKeepsDisplayAwake([(pid: 9, type: "NoDisplaySleepAssertion")], ownPID: own),
+                     "an app keeping the display on (video, presentation, call) holds breaks")
+        suite.expect(!Support.anotherAppKeepsDisplayAwake([(pid: own, type: "PreventUserIdleDisplaySleep")], ownPID: own),
+                     "Vorssaint's own Keep Awake never holds its breaks")
     }
 
     private static func schedule(_ suite: TestSuite) {

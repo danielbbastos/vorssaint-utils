@@ -4,6 +4,7 @@
 import AppKit
 import Combine
 import CoreGraphics
+import os
 
 /// Reminds the person at the Mac to rest their eyes, as quietly as it can:
 /// a countdown in the Dynamic Island, or a small pill where the island is off.
@@ -14,6 +15,10 @@ import CoreGraphics
 /// Nothing runs while the feature is off: no timer, no observers.
 final class BreakReminderService: ObservableObject {
     static let shared = BreakReminderService()
+    /// Readings, holds and where each break went, for `log stream` when a
+    /// break does not show. Debug level, so nothing is kept unless asked for.
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "vorssaint",
+                                    category: "break-reminder")
 
     /// The break on screen, for the island, the pill and the menu panel.
     @Published private(set) var activeBreak: BreakReminderSupport.ActiveBreak?
@@ -62,12 +67,14 @@ final class BreakReminderService: ObservableObject {
         schedule = BreakReminderSupport.Schedule(settings: settings,
                                                  pausedUntil: pause.flatMap { $0 > Date() ? $0 : nil })
         running = true
+        Self.log.info("started: every \(settings.microInterval, privacy: .public)s for \(settings.microLength, privacy: .public)s, style \(Self.style.rawValue, privacy: .public)")
         installObservers()
         read()
     }
 
     func stop() {
         guard running else { return }
+        Self.log.info("stopped")
         running = false
         timer?.invalidate()
         timer = nil
@@ -85,6 +92,13 @@ final class BreakReminderService: ObservableObject {
         func observe(_ center: NotificationCenter, _ name: Notification.Name, _ action: @escaping () -> Void) {
             observers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { _ in action() }))
         }
+        #if VORSSAINT_DEVELOPMENT
+        // Starts a break on request, so a build can be checked without
+        // waiting out an interval.
+        observe(distributed, Notification.Name("com.vorssaint.utils.dev.break-preview")) { [weak self] in
+            self?.preview()
+        }
+        #endif
         // Sleep, a locked screen and another user's session all take the
         // screen out of sight; what counts is how long.
         observe(workspace, NSWorkspace.willSleepNotification) { [weak self] in self?.awayBegan() }
@@ -106,7 +120,14 @@ final class BreakReminderService: ObservableObject {
         guard running else { return }
         let now = Date()
         let busy = busyNow(at: now)
-        handle(schedule.read(at: now, idle: Self.idleSeconds, busy: busy))
+        let idle = Self.idleSeconds
+        handle(schedule.read(at: now, idle: idle, busy: busy))
+        Self.log.debug("""
+            reading: idle \(idle, format: .fixed(precision: 0), privacy: .public)s busy \(busy, privacy: .public) \
+            micro left \(self.schedule.remaining(until: .micro), format: .fixed(precision: 0), privacy: .public)s \
+            due \(String(describing: self.schedule.due), privacy: .public) \
+            active \(self.schedule.active != nil, privacy: .public)
+            """)
         scheduleNextReading(after: now)
     }
 
@@ -117,10 +138,15 @@ final class BreakReminderService: ObservableObject {
             || min(schedule.remaining(until: .micro), schedule.remaining(until: .long)) <= Self.busyLookahead
         guard close, schedule.active == nil else { return false }
         let defaults = UserDefaults.standard
-        return BreakBusySignals.isBusy(
-            microphone: defaults.bool(forKey: DefaultsKey.breakReminderPauseForMicrophone),
-            camera: defaults.bool(forKey: DefaultsKey.breakReminderPauseForCamera),
-            fullscreen: defaults.bool(forKey: DefaultsKey.breakReminderPauseInFullscreen))
+        let microphone = defaults.bool(forKey: DefaultsKey.breakReminderPauseForMicrophone)
+            && BreakBusySignals.microphoneInUse()
+        let camera = defaults.bool(forKey: DefaultsKey.breakReminderPauseForCamera) && BreakBusySignals.cameraInUse()
+        let fullscreen = defaults.bool(forKey: DefaultsKey.breakReminderPauseInFullscreen)
+            && BreakBusySignals.fullscreenMediaInFront()
+        if microphone || camera || fullscreen {
+            Self.log.info("holding: microphone \(microphone, privacy: .public) camera \(camera, privacy: .public) full screen \(fullscreen, privacy: .public)")
+        }
+        return microphone || camera || fullscreen
     }
 
     private func scheduleNextReading(after now: Date) {
@@ -161,13 +187,33 @@ final class BreakReminderService: ObservableObject {
         for event in events {
             switch event {
             case .started(let active):
+                Self.log.info("break started: \(active.kind.rawValue, privacy: .public), island \(NotchBreakSupport.islandIsShowing(), privacy: .public)")
                 activeBreak = active
+                logIslandState()
             case .ended:
                 activeBreak = nil
             }
         }
         if !events.isEmpty { presenter.update(style: Self.style, activeBreak: activeBreak) }
     }
+
+    /// What the island made of a break a moment after it started, for
+    /// `log stream` when a break does not show.
+    private func logIslandState() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            let island = NotchService.shared
+            let window = island.presentationWindow
+            Self.log.info("""
+                island: running \(island.running, privacy: .public) hidden \(island.hiddenInFullscreen, privacy: .public) \
+                activities \(island.compactActivities.map(\.rawValue).joined(separator: ","), privacy: .public) \
+                shows \(island.compactActivity?.rawValue ?? "none", privacy: .public) \
+                window visible \(window?.isVisible ?? false, privacy: .public) \
+                frame \(NSStringFromRect(window?.frame ?? .zero), privacy: .public)
+                """)
+        }
+    }
+
+    func preview() { act { $0.preview(at: Date()) } }
 
     // MARK: User choices
 
