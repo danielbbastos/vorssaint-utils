@@ -643,7 +643,10 @@ struct EnergySettings: View {
                                   strings: BreakReminderStrings) -> some View {
         Picker(title, selection: selection) {
             Text(strings.soundNone).tag("")
-            ForEach(AlertSoundStrings.sortedNames(BreakSound.available, language: l10n.language), id: \.self) { name in
+            Text(strings.windChime).tag(BreakSound.windChime)
+            Divider()
+            ForEach(AlertSoundStrings.sortedNames(TextSnippetSupport.alertSoundNames, language: l10n.language),
+                    id: \.self) { name in
                 Text(AlertSoundStrings.displayName(for: name, language: l10n.language)).tag(name)
             }
         }
