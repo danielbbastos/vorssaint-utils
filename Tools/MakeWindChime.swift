@@ -74,12 +74,22 @@ for strike in strikes {
     }
 }
 
-// A quiet overall level, since it plays at the alert volume beside whatever
-// the person is listening to, and a fade so the file ends in silence.
-let peak = samples.map(abs).max() ?? 1
+// As loud as the macOS alert sounds it sits beside in the picker: the
+// loudest 400 ms is set to -23 dBFS RMS, the middle of /System/Library/Sounds
+// and the level of Crystal (Glass), the closest of them to a chime. A fade
+// lets the file end in silence.
+let targetRMS = pow(10, -23.0 / 20)
+let window = Int(0.4 * sampleRate)
+var sumOfSquares = 0.0, loudest = 0.0
+for index in samples.indices {
+    sumOfSquares += samples[index] * samples[index]
+    if index >= window { sumOfSquares -= samples[index - window] * samples[index - window] }
+    loudest = max(loudest, sumOfSquares / Double(min(index + 1, window)))
+}
+let gain = targetRMS / sqrt(loudest)
 let fadeStart = Int((duration - 0.4) * sampleRate)
 for index in samples.indices {
-    var value = samples[index] / peak * 0.28
+    var value = samples[index] * gain
     if index >= fadeStart { value *= Double(count - index) / Double(count - fadeStart) }
     samples[index] = value
 }
