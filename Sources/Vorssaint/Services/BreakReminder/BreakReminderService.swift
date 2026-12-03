@@ -189,6 +189,7 @@ final class BreakReminderService: ObservableObject {
             case .started(let active):
                 Self.log.info("break started: \(active.kind.rawValue, privacy: .public), island \(NotchBreakSupport.islandIsShowing(), privacy: .public)")
                 activeBreak = active
+                BreakSound.play(for: active.kind)
                 logIslandState()
             case .ended:
                 activeBreak = nil

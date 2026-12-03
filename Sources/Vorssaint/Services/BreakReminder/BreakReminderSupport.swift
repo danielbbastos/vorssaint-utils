@@ -102,6 +102,13 @@ enum BreakReminderSupport {
         assertions.contains { $0.pid != ownPID && displayAwakeAssertionTypes.contains($0.type) }
     }
 
+    /// The sound saved for a break, or nil for none: an empty name, or one
+    /// this Mac no longer has, plays nothing rather than a surprise.
+    static func soundName(stored: String?, available: [String]) -> String? {
+        guard let stored, !stored.isEmpty, available.contains(stored) else { return nil }
+        return stored
+    }
+
     /// The start of the next day in `calendar`, for "Pause until tomorrow".
     static func startOfTomorrow(after now: Date, calendar: Calendar = .current) -> Date {
         let today = calendar.startOfDay(for: now)

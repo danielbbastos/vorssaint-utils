@@ -240,6 +240,14 @@ enum BreakReminderTests {
         suite.expect(Support.Style.sanitized(nil) == .island && Support.Style.sanitized("dim") == .dim
                         && Support.Style.sanitized("modal") == .island,
                      "an unknown style falls back to the island")
+        let sounds = ["Glass", "Ping", "Tink"]
+        suite.expect(Support.soundName(stored: nil, available: sounds) == nil
+                        && Support.soundName(stored: "", available: sounds) == nil,
+                     "breaks are silent unless a sound is chosen")
+        suite.expect(Support.soundName(stored: "Ping", available: sounds) == "Ping",
+                     "a chosen alert sound plays")
+        suite.expect(Support.soundName(stored: "Sosumi", available: sounds) == nil,
+                     "a sound this Mac no longer has stays silent rather than playing another")
         suite.expect(Support.sanitized(7, in: Support.microIntervalMinutes, fallback: 20) == 20
                         && Support.sanitized(30, in: Support.microIntervalMinutes, fallback: 20) == 30,
                      "intervals outside the offered list fall back to the default")

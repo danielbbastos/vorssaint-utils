@@ -34,6 +34,8 @@ struct EnergySettings: View {
     @AppStorage(DefaultsKey.breakReminderLongInterval) private var breakLongInterval = 60
     @AppStorage(DefaultsKey.breakReminderLongLength) private var breakLongLength = 5
     @AppStorage(DefaultsKey.breakReminderStyle) private var breakStyle = BreakReminderSupport.Style.island.rawValue
+    @AppStorage(DefaultsKey.breakReminderMicroSound) private var breakMicroSound = ""
+    @AppStorage(DefaultsKey.breakReminderLongSound) private var breakLongSound = ""
     @AppStorage(DefaultsKey.breakReminderPauseForMicrophone) private var breakWaitMicrophone = true
     @AppStorage(DefaultsKey.breakReminderPauseForCamera) private var breakWaitCamera = true
     @AppStorage(DefaultsKey.breakReminderPauseInFullscreen) private var breakWaitFullscreen = true
@@ -593,6 +595,14 @@ struct EnergySettings: View {
                     .fixedSize()
                     .onChange(of: breakStyle) { _, _ in sync() }
                 }
+                SettingsRow(symbol: "bell", title: strings.shortSound, caption: strings.soundCaption) {
+                    breakSoundPicker(strings.shortSound, $breakMicroSound, strings: strings)
+                }
+                if breakLongEnabled {
+                    SettingsRow(symbol: "bell.badge", title: strings.longSound) {
+                        breakSoundPicker(strings.longSound, $breakLongSound, strings: strings)
+                    }
+                }
                 SettingsRow(symbol: "moon", title: strings.pauseTomorrow, caption: breakPausedText(strings)) {
                     if breaks.pausedUntil != nil {
                         Button(strings.resume) { breaks.resume() }
@@ -624,6 +634,23 @@ struct EnergySettings: View {
             breakLongLength = BreakReminderSupport.sanitized(
                 breakLongLength, in: BreakReminderSupport.longLengthMinutes, fallback: 5)
             breakStyle = BreakReminderSupport.Style.sanitized(breakStyle).rawValue
+        }
+    }
+
+    /// The macOS alert sounds by their macOS names, after None. Choosing one
+    /// plays it, so the picker doubles as a preview.
+    private func breakSoundPicker(_ title: String, _ selection: Binding<String>,
+                                  strings: BreakReminderStrings) -> some View {
+        Picker(title, selection: selection) {
+            Text(strings.soundNone).tag("")
+            ForEach(AlertSoundStrings.sortedNames(BreakSound.available, language: l10n.language), id: \.self) { name in
+                Text(AlertSoundStrings.displayName(for: name, language: l10n.language)).tag(name)
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .onChange(of: selection.wrappedValue) { _, name in
+            if !name.isEmpty { BreakSound.play(named: name) }
         }
     }
 

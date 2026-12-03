@@ -295,6 +295,8 @@ enum DefaultsKey {
     static let breakReminderLongInterval = "breakReminderLongInterval"     // minutes
     static let breakReminderLongLength = "breakReminderLongLength"         // minutes
     static let breakReminderStyle = "breakReminderStyle"                   // island | pill | dim
+    static let breakReminderMicroSound = "breakReminderMicroSound"         // alert sound name ("" = none)
+    static let breakReminderLongSound = "breakReminderLongSound"           // alert sound name ("" = none)
     static let breakReminderPauseForMicrophone = "breakReminderPauseForMicrophone"
     static let breakReminderPauseForCamera = "breakReminderPauseForCamera"
     static let breakReminderPauseInFullscreen = "breakReminderPauseInFullscreen"
@@ -1481,6 +1483,10 @@ enum Defaults {
         DefaultsKey.breakReminderLongInterval: 60,
         DefaultsKey.breakReminderLongLength: 5,
         DefaultsKey.breakReminderStyle: BreakReminderSupport.Style.island.rawValue,
+        // Silent unless chosen: a sound is the one thing that reaches
+        // someone who did not ask for it.
+        DefaultsKey.breakReminderMicroSound: "",
+        DefaultsKey.breakReminderLongSound: "",
         DefaultsKey.breakReminderPauseForMicrophone: true,
         DefaultsKey.breakReminderPauseForCamera: true,
         DefaultsKey.breakReminderPauseInFullscreen: true,

@@ -9,6 +9,10 @@ import SwiftUI
 /// stay out of the way: neither window ever becomes key or main, the dimming
 /// lets every click through, and nothing is announced with a sound.
 final class BreakPromptPresenter {
+    /// How dark the soft dim gets. An overlay, not the display brightness,
+    /// so it goes away with the app if anything goes wrong.
+    static let dimOpacity: CGFloat = 0.6
+
     private var pill: NSPanel?
     private var dims: [NSPanel] = []
 
@@ -58,7 +62,9 @@ final class BreakPromptPresenter {
         for screen in screens {
             let panel = Self.makePanel()
             panel.ignoresMouseEvents = true
-            panel.backgroundColor = NSColor.black.withAlphaComponent(0.35)
+            // Dark enough to make looking away the easier thing to do; the
+            // overlay still lets every click and keystroke through.
+            panel.backgroundColor = NSColor.black.withAlphaComponent(BreakPromptPresenter.dimOpacity)
             panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
             panel.setFrame(screen.frame, display: false)
             panel.alphaValue = 0
@@ -124,12 +130,12 @@ struct BreakPromptPill: View {
         TimelineView(.periodic(from: activeBreak.start, by: 1)) { context in
             HStack(spacing: 10) {
                 Image(systemName: NotchBreakSupport.symbol)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.teal)
                 Text(activeBreak.kind == .long ? strings.restAway : strings.lookAway)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 14, weight: .medium))
                 Text(NotchBreakSupport.countdownText(activeBreak.remaining(at: context.date)))
-                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                    .font(.system(size: 14, weight: .medium)).monospacedDigit()
                     .foregroundStyle(.secondary)
                 Button(strings.snooze) { BreakReminderService.shared.snooze() }
                     .buttonStyle(KeepAwakeChipStyle())
@@ -138,8 +144,8 @@ struct BreakPromptPill: View {
                     .buttonStyle(KeepAwakeChipStyle())
                     .fixedSize()
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
             .background(Capsule().fill(.regularMaterial))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
             .padding(6)
