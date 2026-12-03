@@ -34,9 +34,9 @@ struct Partial {
 let fundamental = 1_975.0  // B6, about where a small furin rings
 let partials = [
     Partial(ratio: 1.00, level: 1.00, decay: 1.60, beat: 2.3),
-    Partial(ratio: 2.32, level: 0.42, decay: 0.85, beat: 3.1),
-    Partial(ratio: 4.25, level: 0.20, decay: 0.40, beat: 4.4),
-    Partial(ratio: 6.63, level: 0.09, decay: 0.20, beat: 5.7),
+    Partial(ratio: 2.32, level: 0.36, decay: 0.85, beat: 3.1),
+    Partial(ratio: 4.25, level: 0.14, decay: 0.40, beat: 4.4),
+    Partial(ratio: 6.63, level: 0.05, decay: 0.20, beat: 5.7),
 ]
 
 /// The clapper meets the glass three times; later strikes are softer and
@@ -58,8 +58,8 @@ for strike in strikes {
     let start = Int(strike.time * sampleRate)
     for index in start..<count {
         let t = Double(index - start) / sampleRate
-        // A 2 ms rise keeps the strike from clicking.
-        let attack = min(1, t / 0.002)
+        // A 6 ms rise keeps the strike soft and free of clicks.
+        let attack = min(1, t / 0.006)
         var value = 0.0
         for (number, partial) in partials.enumerated() {
             let level = partial.level * pow(strike.brightness, Double(number))
@@ -74,11 +74,12 @@ for strike in strikes {
     }
 }
 
-// Gentle overall level, and a fade so the file ends in silence.
+// A quiet overall level, since it plays at the alert volume beside whatever
+// the person is listening to, and a fade so the file ends in silence.
 let peak = samples.map(abs).max() ?? 1
 let fadeStart = Int((duration - 0.4) * sampleRate)
 for index in samples.indices {
-    var value = samples[index] / peak * 0.45
+    var value = samples[index] / peak * 0.28
     if index >= fadeStart { value *= Double(count - index) / Double(count - fadeStart) }
     samples[index] = value
 }
