@@ -379,7 +379,7 @@ enum SettingsDirectory {
                                         .init([breaks.enable], feature: .breakReminder),
                                         .init([breaks.shortBreak, breaks.every, breaks.lookAwayFor, breaks.longBreak,
                                                breaks.restFor, breaks.style, breaks.shortSound, breaks.longSound,
-                                               breaks.waitTitle, breaks.pauseTomorrow],
+                                               breaks.waitTitle, breaks.allowDuringMedia, breaks.pauseTomorrow],
                                               feature: .breakReminder, when: state.on(DefaultsKey.breakReminderEnabled)),
                                        ]),
                 SettingsDirectoryItem(page: .monitor, title: s.tabMonitor, icon: "chart.line.uptrend.xyaxis",

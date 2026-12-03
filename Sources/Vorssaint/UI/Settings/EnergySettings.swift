@@ -618,9 +618,17 @@ struct EnergySettings: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle(strings.waitMicrophone, isOn: $breakWaitMicrophone)
                         Toggle(strings.waitCamera, isOn: $breakWaitCamera)
-                        Toggle(strings.waitFullscreen, isOn: $breakWaitFullscreen)
                     }
                     .toggleStyle(.checkbox)
+                }
+                // Its own switch, worded as what it allows: off by default,
+                // stored as the inverse of the wait it replaces, so a choice
+                // already made keeps its meaning.
+                SettingsRow(symbol: "play.rectangle", title: strings.allowDuringMedia,
+                            caption: strings.allowDuringMediaCaption) {
+                    Toggle(strings.allowDuringMedia, isOn: Binding(get: { !breakWaitFullscreen },
+                                                                   set: { breakWaitFullscreen = !$0 }))
+                        .labelsHidden()
                 }
             }
         }
